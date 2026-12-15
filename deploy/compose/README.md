@@ -67,7 +67,7 @@ The import runs only once. After that, manage the realm in the Keycloak admin co
 With an external provider:
 1. Remove `keycloak` from `COMPOSE_PROFILES`.
 2. Set `OIDC_ISSUER`.
-3. Create the two clients there, as described in the deployment guide (`docs/deploy.md`), which has sections for Keycloak, Authentik and Entra ID.
+3. Create the two clients there, as described in the [deployment guide](../../docs/deploy.md#identity-provider), which has sections for Keycloak, Authentik and Entra ID.
 4. Set `CONSOLE_OIDC_CLIENT_ID`, `CONSOLE_OIDC_CLIENT_SECRET`, `CONSOLE_OIDC_GROUPS_CLAIM`, the group names and `EXCHANGE_OIDC_AUDIENCE` to match.
 
 The Caddy site `auth.<domain>` is then unused, and you can remove it from `compose.yaml`.
@@ -102,7 +102,7 @@ Machines enrolled in the console (the Clients tab) use the console's own mandate
 | `caddy-data` | certificates, Caddy's local CA | Recommended |
 | `trust` | public files only (CA bundle, pinned exchange key) | No. It is rebuilt at start. |
 
-Back up with the stack stopped. The deployment guide (`docs/deploy.md`) gives the commands. To update:
+Back up with the stack stopped. The [deployment guide](../../docs/deploy.md#back-up-and-restore) gives the commands. To update:
 1. Change the image tags in `.env`, after checking COMPATIBILITY.md.
 2. Run `docker compose pull && docker compose up -d --wait`.
 

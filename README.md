@@ -561,6 +561,13 @@ UPSTREAM_URL=https://upstream.example.com/mcp docker compose up --build -d
 
 The URL above is a placeholder. Replace it before starting. Set `TOKENCRUMB_CONFIG_DIR` for another configuration directory and `TOKENCRUMB_AUDIENCE` for the deployment audience. The listener is published only on host loopback; configure ingress deliberately for remote clients. The configuration mount is read-only and persistent state uses a named volume. Provision permissions before startup; do not make private keys world-readable.
 
+### Deployment guide
+
+[docs/deploy.md](docs/deploy.md) is the reference installation:
+- the identity provider, with Keycloak, Authentik and Entra ID;
+- the exchange, then the gateway and console, then the workstation;
+- updates, backup and restore, and key rotation.
+
 ### All-in-one stack
 
 [deploy/compose](deploy/compose/README.md) runs the whole chain on one host with Docker Compose: a TLS front, Keycloak with the TokenCrumb provider (or your own OpenID provider), the exchange, and the admin console with its gateway. Keys are created on first start in persistent volumes. `deploy/compose/smoke/run.sh` checks the chain end to end.
