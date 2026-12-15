@@ -120,7 +120,10 @@ pub fn prepare_wanted(dir: &Path, init: bool, wanted: Wanted) -> Result<DataDirK
 
 fn authority(dir: &Path, init: bool) -> Result<KeyFiles> {
     let (key, public) = (dir.join(AUTHORITY_KEY), dir.join(AUTHORITY_PUB));
-    match (key.exists(), public.exists()) {
+    // The public file is checked first: a concurrent first start writes the private key
+    // before the public one, so a public file seen here has its private key in place too.
+    let has_public = public.exists();
+    match (key.exists(), has_public) {
         (true, _) => existing_pair(&key, &public, init, "authority"),
         (false, true) => Ok(KeyFiles {
             public_str: load_checked_public(&public)?,
@@ -135,10 +138,12 @@ fn authority(dir: &Path, init: bool) -> Result<KeyFiles> {
 
 fn audit(dir: &Path, init: bool) -> Result<KeyFiles> {
     let (key, public) = (dir.join(AUDIT_KEY), dir.join(AUDIT_PUB));
+    // Public file first, as for the authority key (see above).
+    let has_public = public.exists();
     if key.exists() {
         existing_pair(&key, &public, init, "audit")
     } else if init {
-        if public.exists() {
+        if has_public {
             // A public key without its private half cannot sign: never pair a new key
             // with it silently, the chain it verifies would stop verifying.
             return Err(Error::value(format!(
