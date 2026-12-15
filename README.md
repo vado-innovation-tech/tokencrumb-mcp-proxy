@@ -40,7 +40,7 @@ flowchart LR
 - [Funding](#funding)
 - [License](#license)
 
-Release history is maintained in [CHANGELOG.md](CHANGELOG.md).
+Release history is maintained in [CHANGELOG.md](CHANGELOG.md). Supported combinations of the gateway, console, exchange and Keycloak provider are listed in [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ## Installation
 
