@@ -502,9 +502,31 @@ Provision the write-token file separately. Configure the proxy with `--registry`
 
 `keygen --passphrase <value>` encrypts a private key with scrypt and AES-GCM. This option takes a command-line value, not an interactive prompt; shell history and process listings can expose it. `serve` and `registry-serve` have no passphrase option and require signing-key files they can load without one. Generated plaintext keys require restricted filesystem permissions and an appropriate key-management process.
 
-The proxy requires `--audit-key`; `--ephemeral-audit-key` is an explicit alternative with no persistent signing identity. Budget state defaults to `<audit-path>.budget.json`; specify `--budget-state` to choose another path. The nonce database is `<budget-state>.nonces.db`.
+The proxy requires `--audit-key`, or `--data-dir` (below); `--ephemeral-audit-key` is an explicit alternative with no persistent signing identity. Budget state defaults to `<audit-path>.budget.json`; specify `--budget-state` to choose another path. The nonce database is `<budget-state>.nonces.db`.
 
 ## Deployment
+
+### First start and the data directory
+
+`serve --data-dir <dir>` (or `TOKENCRUMB_DATA_DIR`) replaces the manual `keygen` step for the gateway's own keys. At startup:
+
+| File | When missing |
+| --- | --- |
+| `authority.key` + `authority.pub` | Both missing: a new authority keypair is generated. Sign mandates with `tokencrumb forge --key <dir>/authority.key`. |
+| `authority.pub` alone | Used as is: the issuer (exchange, Keycloak plugin, HSM) keeps the private key elsewhere, and none is generated. |
+| `audit.key` | Generated, with `audit.pub`. If `audit.pub` exists without `audit.key`, the start is refused rather than starting a chain the old public key cannot verify. |
+| A `.pub` beside its `.key` | Rewritten from the private key; a `.pub` that does not match its key is refused. |
+
+Private keys are written `0600` in a `0700` directory, through a temporary file that never replaces an existing key, so concurrent first starts on one volume keep a single key of each kind. Each start logs the path and public key of each key, `generated` or `loaded`. The start is refused if the directory cannot be created or written.
+
+`--authority-pub`, `--audit-key` and `--ephemeral-audit-key` still win: the directory then neither reads nor creates the corresponding key. `--no-key-init` turns generation off for keys provisioned from outside (secret mounts, a future HSM): missing keys are an error and nothing is written. The directory holds keys only; the audit log and budget state keep their own flags.
+
+```sh
+tokencrumb serve --data-dir state --policy policy.yaml --audience local-gateway \
+  --upstream http://127.0.0.1:8080/mcp --audit state/audit.log --listen 127.0.0.1:9443
+```
+
+Back up the directory: losing `audit.key` ends the verifiable audit chain, and losing a generated `authority.key` invalidates every mandate it signed.
 
 ### Trust and network boundaries
 

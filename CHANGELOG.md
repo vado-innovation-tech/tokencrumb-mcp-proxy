@@ -30,6 +30,7 @@
 - Support repeated `attenuate --tool` restrictions and trusted tool-name facts during authorization.
 - Add HTTP and native HTTPS smoke checks, dependency auditing, and secret scanning in CI, including detection of the project's plaintext private-key format.
 - Document a direct email contact for private vulnerability reports.
+- Add first-start key initialization: `serve --data-dir <dir>` (or `TOKENCRUMB_DATA_DIR`) creates the missing authority and audit keys (`0600` in a `0700` directory, never overwriting an existing key, safe for concurrent starts), reuses them on later starts, logs each public key, and refuses to start when the directory cannot be written. A lone `authority.pub` is trusted as is, for an issuer that keeps the private key. `--authority-pub`, `--audit-key` and `--ephemeral-audit-key` take precedence; `--no-key-init` turns generation off for keys provisioned from outside. `--authority-pub` is now optional when `--data-dir` is given.
 
 ### Changed
 
