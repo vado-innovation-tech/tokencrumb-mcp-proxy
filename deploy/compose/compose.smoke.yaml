@@ -1,0 +1,25 @@
+# Smoke test of the all-in-one stack: a demo MCP service and a client that runs smoke/smoke.py
+# inside the stack's network. Use through smoke/run.sh.
+services:
+  mcp-demo:
+    image: ${CONSOLE_IMAGE:-ghcr.io/vado-innovation-tech/tokencrumb-console:0.4.0}
+    entrypoint: ["python3", "/smoke/mcp_demo.py"]
+    volumes:
+      - ./smoke:/smoke:ro
+
+  smoke:
+    profiles: [smoke]
+    image: ${CONSOLE_IMAGE:-ghcr.io/vado-innovation-tech/tokencrumb-console:0.4.0}
+    entrypoint: ["python3", "/smoke/smoke.py"]
+    environment:
+      TOKENCRUMB_DOMAIN: ${TOKENCRUMB_DOMAIN}
+      TOKENCRUMB_ADMIN_USER: ${TOKENCRUMB_ADMIN_USER:-admin}
+      TOKENCRUMB_ADMIN_PASSWORD: ${TOKENCRUMB_ADMIN_PASSWORD}
+    volumes:
+      - ./smoke:/smoke:ro
+      - trust:/trust:ro
+    depends_on:
+      console:
+        condition: service_started
+      mcp-demo:
+        condition: service_started
