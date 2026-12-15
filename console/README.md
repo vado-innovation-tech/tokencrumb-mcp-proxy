@@ -76,6 +76,7 @@ Keycloak: create an OpenID Connect client with standard flow, PKCE S256 and the 
 | `ALLOWED_HOSTS` | `127.0.0.1,localhost` | Accepted `Host` headers (DNS rebinding protection): add the public hostname. |
 | `AUDIENCE`, `GATEWAY_ID` | `console-gateway`, `gw-console` | Audience of issued mandates; gateway identifier in the audit. |
 | `CONSOLE_CA_FILE` | none | CA served to client machines at `/agent/ca.pem` when the gateway uses a private CA. |
+| `ISSUER_PUB_FILES` | none | Comma-separated files, each holding the pinned `ed25519/<hex>` public key of an external issuer, such as the exchange's `root.key.pub`. The gateway accepts their mandates as well as the console's own. Checked at startup. |
 | `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CONSOLE_CLIENT`, `KEYCLOAK_CONSOLE_SECRET`, `KEYCLOAK_AGENT_CLIENT`, `KEYCLOAK_BISCUIT_PUB` | empty | Optional: client machines that sign in with Keycloak and the TokenCrumb provider (the SSO tab). Independent of administrator sign-in. |
 
 ## Tests

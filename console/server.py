@@ -132,6 +132,9 @@ KEYCLOAK = Keycloak(ENV("KEYCLOAK_URL", ""), ENV("KEYCLOAK_REALM", "tokencrumb")
                     ENV("KEYCLOAK_CONSOLE_CLIENT", "tokencrumb-console"), ENV("KEYCLOAK_CONSOLE_SECRET", ""),
                     ENV("KEYCLOAK_AGENT_CLIENT", "tokencrumb-agent"))
 KEYCLOAK_PUB = ENV("KEYCLOAK_BISCUIT_PUB", "").strip()  # clé épinglée, jamais lue depuis Keycloak
+# External issuers whose mandates the gateway also accepts, such as tokencrumb-exchange: files
+# holding a pinned `ed25519/<hex>` public key (the exchange writes `root.key.pub`), comma-separated.
+ISSUER_PUB_FILES = [Path(p.strip()) for p in ENV("ISSUER_PUB_FILES", "").split(",") if p.strip()]
 SSO_REFRESH_WINDOW = 90
 MAX_ATTENUATION_TOOLS = 64  # `tokencrumb attenuate` (biscuit_ops.rs)
 # CA à distribuer aux postes pour joindre la console et la gateway (CA privée d'un ingress) ;
@@ -209,6 +212,18 @@ def ensure_keys() -> None:
         if not PUBKEY.match(KEYCLOAK_PUB):
             raise SystemExit("KEYCLOAK_BISCUIT_PUB : ed25519/<64 hex> attendu")
         (STATE / "keycloak.pub").write_text(KEYCLOAK_PUB + "\n")
+    issuers = STATE / "issuers"
+    issuers.mkdir(mode=0o700, exist_ok=True)
+    for stale in issuers.glob("*.pub"):
+        stale.unlink()
+    for index, source in enumerate(ISSUER_PUB_FILES):
+        try:
+            key = source.read_text().strip()
+        except OSError as err:
+            raise SystemExit(f"ISSUER_PUB_FILES: cannot read {source}: {err.strerror}")
+        if not PUBKEY.match(key):
+            raise SystemExit(f"ISSUER_PUB_FILES: {source} must hold one ed25519/<64 hex> public key")
+        (issuers / f"{index}.pub").write_text(key + "\n")
     refresh_revocations()
 
 
@@ -445,6 +460,9 @@ def restart_gateway() -> None:
         if KEYCLOAK_PUB:
             # Mandats émis par Keycloak (postes SSO), en plus de ceux de la console.
             args += ["--previous-authority", str(STATE / "keycloak.pub")]
+        for pinned in sorted((STATE / "issuers").glob("*.pub")):
+            # Mandates from an external issuer (tokencrumb-exchange), next to the console's own.
+            args += ["--previous-authority", str(pinned)]
         if GATEWAY_HOST not in ("127.0.0.1", "localhost"):
             # TLS terminé par la route (edge) ; la NetworkPolicy n'admet que le routeur.
             args.append("--insecure-http")
