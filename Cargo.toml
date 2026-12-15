@@ -9,7 +9,7 @@ edition = "2024"
 license = "Apache-2.0"
 authors = ["Vado Innovation"]
 repository = "https://github.com/vado-innovation-tech/tokencrumb-mcp-proxy"
-rust-version = "1.88"
+rust-version = "1.89"
 
 [workspace.dependencies]
 # Temporary local fix; see README.md#return-to-the-official-release for removal criteria.
@@ -29,7 +29,7 @@ chrono = { version = "0.4", default-features = false, features = ["std", "clock"
 anyhow = "1"
 scrypt = { version = "0.11", default-features = false }
 aes-gcm = "0.10"
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 libc = "0.2"
 tempfile = "3"
 regex = "1"

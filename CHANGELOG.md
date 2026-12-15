@@ -50,6 +50,10 @@
 - Update the resolved `time` dependency from 0.3.45 to 0.3.55 and `axum-server` from 0.7.3 to 0.8.0 to address dependency audit findings; remove `rustls-pemfile` from the resolved dependencies.
 - Remove unused direct dependencies and update CI actions.
 - Pin every GitHub Action to a full commit SHA, retaining its original version or branch as a comment.
+- Update `rusqlite` from 0.32 to 0.41 (bundled `libsqlite3-sys` 0.39.1) to address RUSTSEC-2026-0459; this raises the minimum supported Rust version from 1.88 to 1.89.
+- Update `quinn-proto` to 0.11.19, `quinn-udp` to 0.5.16, `serde_json` to 1.0.157 and `url` to 2.5.9 to address RUSTSEC-2026-0523, 0524, 0538, 0649, 0650, 0659 and 0592.
+- Suppress RUSTSEC-2026-0620 (`curve25519-dalek` 4.1.3 AVX-512 backend, through Biscuit's `ed25519-dalek` 2) in `.cargo/audit.toml`: in 4.x that backend exists only in nightly builds, and TokenCrumb is built with stable Rust.
+- Allowlist the synthetic Code Mode run id in `tests/code_mode.rs` for secret scanning; it is a fixed hex test value, not a credential.
 
 ## 0.3.0
 

@@ -6,4 +6,9 @@ ignore = [
     # mandatory dependency of biscuit-auth 6.0.0. TokenCrumb signs and generates
     # Ed25519 keys only; remove once Biscuit moves to p256 0.14.
     "RUSTSEC-2026-0387",
+    # curve25519-dalek 4.1.3 AVX-512 backend bug, reached through ed25519-dalek 2,
+    # required by biscuit-auth 6.0.0. In 4.x the AVX-512 backend exists only in
+    # nightly builds; TokenCrumb is built with stable Rust. Remove once Biscuit
+    # moves to ed25519-dalek 3 (curve25519-dalek >= 5.1).
+    "RUSTSEC-2026-0620",
 ]
