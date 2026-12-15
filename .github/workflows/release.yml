@@ -6,11 +6,16 @@ name: Release
 # - `tokencrumb` binaries for Linux (glibc and static musl, x86_64 and aarch64) and macOS
 #   (arm64 and x86_64), each as a .tar.gz with its .sha256, plus SHA256SUMS, attached to the
 #   GitHub release of the tag.
-# A manual run builds everything without publishing, to check the pipeline before tagging.
+# A manual run, or a pull request that changes this workflow or the Dockerfile, builds everything
+# without publishing, to check the pipeline before tagging.
 
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - deploy/Dockerfile
   workflow_dispatch:
 
 permissions:
