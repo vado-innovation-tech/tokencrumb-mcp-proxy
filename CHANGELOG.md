@@ -43,6 +43,10 @@
 - Temporarily use custom `biscuit-auth` 6.0.0-tokencrumb.1 to disable unused Datalog macros and remove `biscuit-quote` and `proc-macro-error2` from the resolved dependencies. Verify the vendored source and audit both the build lockfile and Biscuit's official upstream base; see [provenance and removal criteria](README.md#temporary-biscuit-dependency).
 - Disable registry publication while the custom Biscuit dependency requires a full checkout.
 
+### Release
+
+- Add the release workflow: on a `vX.Y.Z` tag, publish a multi-arch (`linux/amd64`, `linux/arm64`) image to `ghcr.io/vado-innovation-tech/tokencrumb-mcp-proxy` and attach Linux (glibc and static musl, x86_64 and aarch64) and macOS (arm64, x86_64) binaries with SHA-256 checksums to the GitHub release.
+
 ### Dependency updates
 
 - Update `rustls` to 0.23.46, `rustls-webpki` to 0.103.16, `webpki-roots` to 1.0.10 and `tokio` to 1.54.1 to address RUSTSEC-2026-0346 to 0349, 0381, 0382 and 0386.
