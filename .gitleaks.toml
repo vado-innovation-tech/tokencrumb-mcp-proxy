@@ -31,6 +31,13 @@ paths = ['''^vendor/biscuit-auth/src/bwk\.rs$''']
 regexTarget = "line"
 regexes = ['''^\s*"key_bytes": "63c7a8628c14b778a4b66a22e1f53dab4542423295b6fb5a52283da58bcf6d9a",\s*$''']
 
+[[rules.allowlists]]
+description = "Synthetic Code Mode script run id (not a credential) in the header validation test"
+condition = "AND"
+paths = ['''(^|/)crates/tokencrumb-mcp-proxy/tests/code_mode\.rs$''']
+regexTarget = "line"
+regexes = ['''^\s*&\[\("TokenCrumb-Script-Run", "0123456789abcdef0123456789abcdef"\)\],\s*$''']
+
 [[rules]]
 id = "tokencrumb-ed25519-private-key"
 description = "TokenCrumb plaintext Ed25519 private key"

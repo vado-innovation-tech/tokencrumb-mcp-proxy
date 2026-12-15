@@ -44,7 +44,7 @@ Release history is maintained in [CHANGELOG.md](CHANGELOG.md).
 
 ## Installation
 
-Supports Linux and macOS with Rust 1.88 or newer. Windows is not supported: persistent storage uses Unix permissions and file locking. Run the following from the root of a full repository checkout:
+Supports Linux and macOS with Rust 1.89 or newer. Windows is not supported: persistent storage uses Unix permissions and file locking. Run the following from the root of a full repository checkout:
 
 ```sh
 cargo install --locked --path crates/tokencrumb-mcp-proxy
@@ -709,7 +709,7 @@ Use English for code, documentation, issues, pull requests and commit messages. 
 
 Keep contributions focused and include relevant check results in pull requests. Never commit operational credentials, generated keys, tokens, logs or private infrastructure details. Fixed synthetic cryptographic fixtures belong only in the directories described under [compatibility](#compatibility-and-test-fixtures).
 
-CI covers Linux and macOS. Use Rust 1.88 or newer and Python 3.11 or newer for repository checks. Build dependencies are recorded in `Cargo.lock`. Install `cargo-audit` (CI uses `cargo install cargo-audit --locked --version 0.22.2`), Gitleaks and Docker before running the complete checklist below. Docker must be running; the TLS smoke check requires OpenSSL on `PATH`.
+CI covers Linux and macOS. Use Rust 1.89 or newer and Python 3.11 or newer for repository checks. Build dependencies are recorded in `Cargo.lock`. Install `cargo-audit` (CI uses `cargo install cargo-audit --locked --version 0.22.2`), Gitleaks and Docker before running the complete checklist below. Docker must be running; the TLS smoke check requires OpenSSL on `PATH`.
 
 ```sh
 cargo fmt --check
@@ -746,9 +746,10 @@ The vendored Biscuit source retains upstream inline tests. Two additional except
 
 ### Dependency maintenance
 
-Install `cargo-audit` and run `python3 tools/audit_dependencies.py` to check dependencies against RustSec. It runs `cargo audit` on the build lockfile, then audits a temporary copy that identifies the local Biscuit package by its official 6.0.0 version and registry checksum. This additional pass is required because `cargo audit` skips local dependencies. The real build lockfile is not modified. CI fails on known vulnerabilities and reports maintenance advisories. One advisory is suppressed in `.cargo/audit.toml`:
+Install `cargo-audit` and run `python3 tools/audit_dependencies.py` to check dependencies against RustSec. It runs `cargo audit` on the build lockfile, then audits a temporary copy that identifies the local Biscuit package by its official 6.0.0 version and registry checksum. This additional pass is required because `cargo audit` skips local dependencies. The real build lockfile is not modified. CI fails on known vulnerabilities and reports maintenance advisories. Two advisories are suppressed in `.cargo/audit.toml`:
 
 - `RUSTSEC-2026-0387` (timing variability in `crypto-bigint` 0.5.5). It is reached only through `p256` 0.13, a mandatory dependency of `biscuit-auth` 6.0.0, and has no fix in the 0.5 series. TokenCrumb generates and signs with Ed25519 keys only; P-256 code runs at most to verify a signature over public data. Remove the exception once Biscuit depends on `p256` 0.14 or later.
+- `RUSTSEC-2026-0620` (AVX-512 backend arithmetic bug in `curve25519-dalek` 4.1.3). It is reached through `ed25519-dalek` 2, which `biscuit-auth` 6.0.0 requires, and is fixed only in `curve25519-dalek` 5.1. In the 4.x series the AVX-512 backend is selected only in nightly builds; TokenCrumb, its container and its release binaries are built with stable Rust and use the serial or AVX2 backends, which are not affected. Remove the exception once Biscuit depends on `ed25519-dalek` 3 or later.
 
 Read the [patch scope, provenance and removal procedure](#temporary-biscuit-dependency) before updating the vendored dependency. `python3 tools/check_vendor.py` verifies the reviewed source and prevents reintroducing the macro packages into the lockfile.
 

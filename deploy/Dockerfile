@@ -1,5 +1,5 @@
 # Build with: docker build -f deploy/Dockerfile -t tokencrumb-mcp-proxy .
-FROM rust:1.88-slim-bookworm AS build
+FROM rust:1.89-slim-bookworm AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock README.md ./
 COPY crates ./crates
