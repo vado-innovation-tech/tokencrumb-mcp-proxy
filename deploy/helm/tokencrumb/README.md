@@ -53,7 +53,7 @@ Create the client secret first:
 kubectl -n tokencrumb create secret generic tokencrumb-console-oidc --from-literal=OIDC_CLIENT_SECRET=...
 ```
 
-The identity provider setup (redirect URI, groups claim, agent client and audience) for Keycloak, Authentik and Entra ID is in the deployment guide, `docs/deploy.md`.
+The identity provider setup (redirect URI, groups claim, agent client and audience) for Keycloak, Authentik and Entra ID is in the [deployment guide](../../../docs/deploy.md#identity-provider).
 
 ## OpenShift
 
@@ -79,7 +79,7 @@ helm upgrade ... --set exchange.rootKey.existingSecret=tokencrumb-exchange-root 
   --set exchange.rootKey.publicKey=ed25519/...
 ```
 
-Back up the PVCs (Velero, or your storage snapshots) or the Secret: losing a key invalidates every mandate it signed. The guide explains backup and restore.
+Back up the PVCs (Velero, or your storage snapshots) or the Secret: losing a key invalidates every mandate it signed. The [deployment guide](../../../docs/deploy.md#back-up-and-restore) explains backup and restore.
 
 ## Values
 

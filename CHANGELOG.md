@@ -14,6 +14,7 @@
   - `flows` (`default`, `allow`, `deny` pairs of upstreams) refuses a call within a script after a call to an upstream whose data may not reach it.
   - The `tokencrumb/script` request records a script's full code in the audit as a `SCRIPT` entry, after checking its hash. It is answered locally and never forwarded.
   - Calls tagged with `TokenCrumb-Script-Run` and `TokenCrumb-Script-Hash` carry them in `detail.script`.
+- Add the deployment guide ([docs/deploy.md](docs/deploy.md)): identity provider (Keycloak, Authentik, Entra ID), exchange, gateway and console, workstation, update, backup and restore, key rotation, checklist.
 - Add a Helm chart ([deploy/helm/tokencrumb](deploy/helm/tokencrumb/README.md)) for the console with its gateway and the exchange:
   - keys created on first start on kept volumes, or the exchange key taken from a Secret;
   - the exchange key pinned for the gateway, from values or on first start;
