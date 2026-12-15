@@ -32,6 +32,8 @@
 - Document a direct email contact for private vulnerability reports.
 - Add first-start key initialization: `serve --data-dir <dir>` (or `TOKENCRUMB_DATA_DIR`) creates the missing authority and audit keys (`0600` in a `0700` directory, never overwriting an existing key, safe for concurrent starts), reuses them on later starts, logs each public key, and refuses to start when the directory cannot be written. A lone `authority.pub` is trusted as is, for an issuer that keeps the private key. `--authority-pub`, `--audit-key` and `--ephemeral-audit-key` take precedence; `--no-key-init` turns generation off for keys provisioned from outside. `--authority-pub` is now optional when `--data-dir` is given.
 
+- Add `COMPATIBILITY.md`: per-component versioning convention, the shared contract between gateway, console, exchange and Keycloak provider, the tested version matrix and how each pair is checked.
+
 ### Changed
 
 - Ignore `Mcp-Session-Id` in 2026-07-28 requests and propagate session and `Last-Event-ID` headers only to `initialize`-era upstreams.
