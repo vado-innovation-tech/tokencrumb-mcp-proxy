@@ -14,7 +14,7 @@
   - `flows` (`default`, `allow`, `deny` pairs of upstreams) refuses a call within a script after a call to an upstream whose data may not reach it.
   - The `tokencrumb/script` request records a script's full code in the audit as a `SCRIPT` entry, after checking its hash. It is answered locally and never forwarded.
   - Calls tagged with `TokenCrumb-Script-Run` and `TokenCrumb-Script-Hash` carry them in `detail.script`.
-
+- Add the admin console ([console/](console/README.md)), moved from the demonstration repository without its demonstration settings. Administrators sign in with OpenID Connect (authorization code with PKCE, ID token signature, issuer, audience and nonce checks, groups mapped to the administrator and approver roles); basic authentication and no authentication require an explicit setting, and the console refuses to start without one.
 - Support MCP 2026-07-28 next to `2025-06-18` and `2025-11-25` (dual-era): `mcp.spec_version` accepts a list (a single string remains valid), the era of each agent request and of each upstream (`server/discover` probe) is detected, `initialize`-era agents are translated for 2026-07-28 upstreams, and 2026-07-28 agents meeting an `initialize`-era upstream receive `UnsupportedProtocolVersion` to fall back.
 - Check `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` and `Mcp-Param-*` against the body of 2026-07-28 requests before any decision (HTTP 400, `HeaderMismatch`), and recompute them from the forwarded body, including after `upstream_tool` renames. These names are reserved for upstream credentials.
 - Relay `server/discover` reduced to `tools`; mark filtered 2026-07-28 tool lists `cacheScope: "private"` with a short `ttlMs`; add `resultType` to every gateway result in 2026-07-28 mode; empty the per-request client capabilities; refuse multi round-trip requests and tasks with code −31001.
@@ -48,6 +48,7 @@
 
 ### Release
 
+- Release the admin console with the gateway: the same `vX.Y.Z` tag publishes `ghcr.io/vado-innovation-tech/tokencrumb-console` (`linux/amd64`, `linux/arm64`), which bundles the `tokencrumb` binary of the release.
 - Add the release workflow: on a `vX.Y.Z` tag, publish a multi-arch (`linux/amd64`, `linux/arm64`) image to `ghcr.io/vado-innovation-tech/tokencrumb-mcp-proxy` and attach Linux (glibc and static musl, x86_64 and aarch64) and macOS (arm64, x86_64) binaries with SHA-256 checksums to the GitHub release.
 
 ### Dependency updates

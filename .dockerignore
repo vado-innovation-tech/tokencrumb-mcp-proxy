@@ -23,3 +23,10 @@
 !vendor/biscuit-auth/README.md
 !vendor/biscuit-auth/src/
 !vendor/biscuit-auth/src/**
+!console/
+!console/requirements.txt
+!console/server.py
+!console/keycloak.py
+!console/oidc.py
+!console/static/
+!console/static/**

@@ -1,8 +1,9 @@
 name: Release
 
 # A tag vX.Y.Z (or vX.Y.Z-rc.N) whose version matches Cargo.toml publishes:
-# - the container image ghcr.io/<owner>/tokencrumb-mcp-proxy for linux/amd64 and linux/arm64,
-#   built natively on each architecture and joined into one multi-arch tag;
+# - the container images ghcr.io/<owner>/tokencrumb-mcp-proxy and ghcr.io/<owner>/tokencrumb-console
+#   (admin console with this gateway) for linux/amd64 and linux/arm64, built natively on each
+#   architecture and joined into one multi-arch tag;
 # - `tokencrumb` binaries for Linux (glibc and static musl, x86_64 and aarch64) and macOS
 #   (arm64 and x86_64), each as a .tar.gz with its .sha256, plus SHA256SUMS, attached to the
 #   GitHub release of the tag.
@@ -16,6 +17,8 @@ on:
     paths:
       - .github/workflows/release.yml
       - deploy/Dockerfile
+      - console/Dockerfile
+      - console/requirements.txt
   workflow_dispatch:
 
 permissions:
@@ -23,6 +26,7 @@ permissions:
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/tokencrumb-mcp-proxy
+  CONSOLE_IMAGE: ghcr.io/${{ github.repository_owner }}/tokencrumb-console
   PUBLISH: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
@@ -95,7 +99,7 @@ jobs:
           if-no-files-found: error
 
   image:
-    name: Image linux/${{ matrix.arch }}
+    name: Image ${{ matrix.name }} linux/${{ matrix.arch }}
     needs: version
     permissions:
       contents: read
@@ -103,10 +107,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        name: [tokencrumb-mcp-proxy, tokencrumb-console]
+        arch: [amd64, arm64]
         include:
           - { arch: amd64, os: ubuntu-24.04 }
           - { arch: arm64, os: ubuntu-24.04-arm }
+          - { name: tokencrumb-mcp-proxy, file: deploy/Dockerfile }
+          - { name: tokencrumb-console, file: console/Dockerfile }
     runs-on: ${{ matrix.os }}
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -124,12 +134,12 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: deploy/Dockerfile
+          file: ${{ matrix.file }}
           platforms: linux/${{ matrix.arch }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=${{ env.PUBLISH }}
-          cache-from: type=gha,scope=image-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=image-${{ matrix.arch }}
+          cache-from: type=gha,scope=${{ matrix.name }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}-${{ matrix.arch }}
       - if: env.PUBLISH == 'true'
         run: |
           mkdir -p digests
@@ -138,22 +148,27 @@ jobs:
       - if: env.PUBLISH == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: digest-${{ matrix.arch }}
+          name: digest-${{ matrix.name }}-${{ matrix.arch }}
           path: digests/*
           if-no-files-found: error
 
   manifest:
-    name: Multi-arch image tag
+    name: Multi-arch tag ${{ matrix.name }}
     needs: [version, image]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        name: [tokencrumb-mcp-proxy, tokencrumb-console]
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: digest-*
+          pattern: digest-${{ matrix.name }}-*
           merge-multiple: true
           path: digests
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -215,7 +230,7 @@ jobs:
           fi
           {
             echo
-            echo "Container image: \`${IMAGE}:${version}\` (linux/amd64, linux/arm64)"
+            echo "Container images (linux/amd64, linux/arm64): \`${IMAGE}:${version}\` and \`${CONSOLE_IMAGE}:${version}\` (admin console with this gateway)"
           } >> notes.md
       - name: Publish
         env:
