@@ -102,3 +102,26 @@ jobs:
         run: |
           if docker run --rm tokencrumb-console:ci 2> err.txt; then exit 1; fi
           grep -q 'CONSOLE_AUTH is not set' err.txt
+
+  compose:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: deploy/compose
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate the stack, with Keycloak and with an external provider
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          COMPOSE_PROFILES='' OIDC_ISSUER=https://idp.example/realms/corp docker compose config --quiet
+          docker compose -f compose.yaml -f compose.smoke.yaml --profile smoke config --quiet
+      - run: shellcheck smoke/run.sh
+      - run: python3 -m py_compile smoke/smoke.py smoke/mcp_demo.py
+      # End to end once the exchange and Keycloak images can be pulled by this repository
+      # (repository variable COMPOSE_SMOKE=true); run smoke/run.sh locally until then.
+      - name: Smoke test
+        if: vars.COMPOSE_SMOKE == 'true'
+        run: |
+          docker build -f ../../console/Dockerfile -t tokencrumb-console:ci ../..
+          CONSOLE_IMAGE=tokencrumb-console:ci smoke/run.sh

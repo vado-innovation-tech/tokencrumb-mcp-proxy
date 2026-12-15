@@ -561,6 +561,10 @@ UPSTREAM_URL=https://upstream.example.com/mcp docker compose up --build -d
 
 The URL above is a placeholder. Replace it before starting. Set `TOKENCRUMB_CONFIG_DIR` for another configuration directory and `TOKENCRUMB_AUDIENCE` for the deployment audience. The listener is published only on host loopback; configure ingress deliberately for remote clients. The configuration mount is read-only and persistent state uses a named volume. Provision permissions before startup; do not make private keys world-readable.
 
+### All-in-one stack
+
+[deploy/compose](deploy/compose/README.md) runs the whole chain on one host with Docker Compose: a TLS front, Keycloak with the TokenCrumb provider (or your own OpenID provider), the exchange, and the admin console with its gateway. Keys are created on first start in persistent volumes. `deploy/compose/smoke/run.sh` checks the chain end to end.
+
 ### Persistent state and recovery
 
 Retain the budget file, its lock, the nonce database, audit log and audit lock on durable local storage. The default nonce path is `<budget-state>.nonces.db`. Restoring an old budget or nonce snapshot can re-enable operations or replay: treat state rollback as a security event, not a routine deployment shortcut.

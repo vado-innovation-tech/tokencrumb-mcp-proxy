@@ -1,0 +1,325 @@
+# TokenCrumb all-in-one: identity provider, exchange, console with its gateway, TLS front.
+#
+#   cp .env.example .env    # then set the domain, secrets and passwords
+#   docker compose up -d
+#
+# Hostnames (DNS records pointing to this host, or *.localhost for a local trial):
+#   https://console.<domain>   admin console (OpenID Connect sign-in)
+#   https://gateway.<domain>   MCP gateway: https://gateway.<domain>/mcp/<service>
+#   https://exchange.<domain>  OIDC access token -> Biscuit mandate
+#   https://auth.<domain>      Keycloak (profile "keycloak"; leave it out with an external provider)
+#
+# Keys are created on first start and kept in volumes: back up exchange-data and console-data.
+# See README.md in this directory and docs/deploy.md.
+name: tokencrumb
+
+services:
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.10}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    environment:
+      TOKENCRUMB_TLS: ${TOKENCRUMB_TLS:-internal}
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    healthcheck:
+      # With the internal CA, wait until its root exists: the other services trust it.
+      test: ["CMD-SHELL", "[ \"$$TOKENCRUMB_TLS\" != internal ] || [ -s /data/caddy/pki/authorities/local/root.crt ]"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+    networks:
+      default:
+        # Services reach each other through the TLS front, under their public names.
+        aliases:
+          - auth.${TOKENCRUMB_DOMAIN:?set TOKENCRUMB_DOMAIN in .env}
+          - console.${TOKENCRUMB_DOMAIN}
+          - gateway.${TOKENCRUMB_DOMAIN}
+          - exchange.${TOKENCRUMB_DOMAIN}
+
+  postgres:
+    profiles: [keycloak]
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+
+  keycloak:
+    profiles: [keycloak]
+    image: ${KEYCLOAK_IMAGE:-ghcr.io/vado-innovation-tech/tokencrumb-keycloak:0.1.1}
+    restart: unless-stopped
+    # `start` rather than `start --optimized`, so a plain Keycloak image also works.
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: https://auth.${TOKENCRUMB_DOMAIN}
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+    configs:
+      - source: realm
+        target: /opt/keycloak/data/import/tokencrumb-realm.json
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 20s
+
+  # CA bundle the services trust to reach each other through the TLS front: the public roots,
+  # plus Caddy's own root with TOKENCRUMB_TLS=internal. Caddy's private CA stays in caddy-data.
+  trust-ca:
+    image: ${CADDY_IMAGE:-caddy:2.10}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -e
+        cat /etc/ssl/certs/ca-certificates.crt > /trust/ca.pem.tmp
+        if [ -s /caddy/caddy/pki/authorities/local/root.crt ]; then
+          cat /caddy/caddy/pki/authorities/local/root.crt >> /trust/ca.pem.tmp
+        fi
+        chmod 644 /trust/ca.pem.tmp && mv /trust/ca.pem.tmp /trust/ca.pem
+    volumes:
+      - caddy-data:/caddy:ro
+      - trust:/trust
+    depends_on:
+      caddy:
+        condition: service_healthy
+
+  # The exchange image runs as uid 10001: give it its data volume.
+  exchange-init:
+    image: ${BUSYBOX_IMAGE:-busybox:1.37}
+    command: ["sh", "-c", "chown 10001:10001 /data && chmod 700 /data"]
+    volumes:
+      - exchange-data:/data
+
+  exchange:
+    image: ${EXCHANGE_IMAGE:-ghcr.io/vado-innovation-tech/tokencrumb-exchange:0.2.0}
+    restart: unless-stopped
+    depends_on:
+      trust-ca:
+        condition: service_completed_successfully
+      exchange-init:
+        condition: service_completed_successfully
+    configs:
+      - source: exchange
+        target: /etc/tokencrumb/exchange.yaml
+    volumes:
+      - exchange-data:/var/lib/tokencrumb-exchange
+      - trust:/trust:ro
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8787 && printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200 ' <&3"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+
+  # Pin the exchange's public key for the gateway, without sharing the exchange's volume (and
+  # its seed) with the console.
+  exchange-pub:
+    image: ${BUSYBOX_IMAGE:-busybox:1.37}
+    command:
+      - sh
+      - -c
+      - |
+        i=0
+        until [ -s /exchange/root.key.pub ]; do
+          i=$$((i + 1)); [ $$i -gt 120 ] && { echo "no exchange public key" >&2; exit 1; }
+          sleep 1
+        done
+        cp /exchange/root.key.pub /trust/exchange.pub.tmp && chmod 644 /trust/exchange.pub.tmp
+        mv /trust/exchange.pub.tmp /trust/exchange.pub
+        cat /trust/exchange.pub
+    volumes:
+      - exchange-data:/exchange:ro
+      - trust:/trust
+    depends_on:
+      exchange:
+        condition: service_started
+
+  console:
+    image: ${CONSOLE_IMAGE:-ghcr.io/vado-innovation-tech/tokencrumb-console:0.4.0}
+    restart: unless-stopped
+    environment:
+      CONSOLE_AUTH: oidc
+      OIDC_ISSUER: ${OIDC_ISSUER:-https://auth.${TOKENCRUMB_DOMAIN}/realms/tokencrumb}
+      OIDC_CLIENT_ID: ${CONSOLE_OIDC_CLIENT_ID:-tokencrumb-console}
+      OIDC_CLIENT_SECRET: ${CONSOLE_OIDC_CLIENT_SECRET:-}
+      OIDC_GROUPS_CLAIM: ${CONSOLE_OIDC_GROUPS_CLAIM:-groups}
+      OIDC_ADMIN_GROUPS: ${CONSOLE_ADMIN_GROUPS:-tokencrumb-admins}
+      OIDC_APPROVER_GROUPS: ${CONSOLE_APPROVER_GROUPS:-tokencrumb-approvers}
+      OIDC_CA_FILE: /trust/ca.pem
+      CONSOLE_PUBLIC_URL: https://console.${TOKENCRUMB_DOMAIN}
+      GATEWAY_PUBLIC_URL: https://gateway.${TOKENCRUMB_DOMAIN}
+      ALLOWED_HOSTS: console.${TOKENCRUMB_DOMAIN}
+      AUDIENCE: ${TOKENCRUMB_AUDIENCE:-https://gateway.${TOKENCRUMB_DOMAIN}}
+      GATEWAY_ID: ${TOKENCRUMB_GATEWAY_ID:-gw-${TOKENCRUMB_DOMAIN}}
+      ISSUER_PUB_FILES: /trust/exchange.pub
+    volumes:
+      - console-data:/data
+      - trust:/trust:ro
+    depends_on:
+      trust-ca:
+        condition: service_completed_successfully
+      exchange-pub:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+        required: false
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  exchange-data:
+  console-data:
+  trust:
+
+configs:
+  caddyfile:
+    content: |
+      (front) {
+      	tls {$$TOKENCRUMB_TLS}
+      	header Strict-Transport-Security "max-age=31536000"
+      }
+      auth.${TOKENCRUMB_DOMAIN} {
+      	import front
+      	reverse_proxy keycloak:8080
+      }
+      console.${TOKENCRUMB_DOMAIN} {
+      	import front
+      	reverse_proxy console:8080
+      }
+      gateway.${TOKENCRUMB_DOMAIN} {
+      	import front
+      	reverse_proxy console:9443 {
+      		flush_interval -1
+      	}
+      }
+      exchange.${TOKENCRUMB_DOMAIN} {
+      	import front
+      	reverse_proxy exchange:8787
+      }
+
+  exchange:
+    content: |
+      listen: "0.0.0.0:8787"
+      public_url: "https://exchange.${TOKENCRUMB_DOMAIN}"
+      token_ttl: ${EXCHANGE_TOKEN_TTL:-300}
+      require_dpop: true
+      root_key:
+        file: /var/lib/tokencrumb-exchange/root.key
+        init: true
+      issuers:
+        - name: "${OIDC_PROVIDER_NAME:-Identity provider}"
+          issuer: "${OIDC_ISSUER:-https://auth.${TOKENCRUMB_DOMAIN}/realms/tokencrumb}"
+          ca_file: /trust/ca.pem
+          audiences: ["${EXCHANGE_OIDC_AUDIENCE:-tokencrumb-exchange}"]
+          extra_facts:
+            - { name: audience, values: ["${TOKENCRUMB_AUDIENCE:-https://gateway.${TOKENCRUMB_DOMAIN}}"] }
+          role_rights: ${EXCHANGE_ROLE_RIGHTS:-[]}
+
+  realm:
+    content: |
+      {
+        "realm": "tokencrumb",
+        "enabled": true,
+        "sslRequired": "external",
+        "registrationAllowed": false,
+        "bruteForceProtected": true,
+        "groups": [
+          {"name": "tokencrumb-admins"},
+          {"name": "tokencrumb-approvers"},
+          {"name": "tokencrumb-users"}
+        ],
+        "clients": [
+          {
+            "clientId": "tokencrumb-console",
+            "name": "TokenCrumb console",
+            "protocol": "openid-connect",
+            "publicClient": false,
+            "secret": "${CONSOLE_OIDC_CLIENT_SECRET}",
+            "standardFlowEnabled": true,
+            "directAccessGrantsEnabled": false,
+            "redirectUris": ["https://console.${TOKENCRUMB_DOMAIN}/auth/callback"],
+            "webOrigins": [],
+            "attributes": {
+              "pkce.code.challenge.method": "S256",
+              "post.logout.redirect.uris": "https://console.${TOKENCRUMB_DOMAIN}/"
+            },
+            "protocolMappers": [
+              {
+                "name": "groups",
+                "protocol": "openid-connect",
+                "protocolMapper": "oidc-group-membership-mapper",
+                "config": {"claim.name": "groups", "full.path": "false", "id.token.claim": "true",
+                           "access.token.claim": "false", "userinfo.token.claim": "true"}
+              }
+            ]
+          },
+          {
+            "clientId": "tokencrumb-cli",
+            "name": "TokenCrumb agents",
+            "protocol": "openid-connect",
+            "publicClient": true,
+            "standardFlowEnabled": true,
+            "directAccessGrantsEnabled": ${TOKENCRUMB_CLI_PASSWORD_GRANT:-false},
+            "redirectUris": ["http://127.0.0.1/*", "http://localhost/*"],
+            "webOrigins": [],
+            "attributes": {
+              "pkce.code.challenge.method": "S256",
+              "oauth2.device.authorization.grant.enabled": "true"
+            },
+            "protocolMappers": [
+              {
+                "name": "groups",
+                "protocol": "openid-connect",
+                "protocolMapper": "oidc-group-membership-mapper",
+                "config": {"claim.name": "groups", "full.path": "false", "id.token.claim": "false",
+                           "access.token.claim": "true", "userinfo.token.claim": "false"}
+              },
+              {
+                "name": "exchange audience",
+                "protocol": "openid-connect",
+                "protocolMapper": "oidc-audience-mapper",
+                "config": {"included.custom.audience": "tokencrumb-exchange",
+                           "id.token.claim": "false", "access.token.claim": "true"}
+              }
+            ]
+          }
+        ],
+        "users": [
+          {
+            "username": "${TOKENCRUMB_ADMIN_USER:-admin}",
+            "enabled": true,
+            "email": "${TOKENCRUMB_ADMIN_EMAIL:-admin@example.com}",
+            "emailVerified": true,
+            "firstName": "TokenCrumb",
+            "lastName": "Administrator",
+            "credentials": [{"type": "password", "value": "${TOKENCRUMB_ADMIN_PASSWORD:-}", "temporary": false}],
+            "groups": ["/tokencrumb-admins", "/tokencrumb-users"]
+          }
+        ]
+      }
