@@ -1,0 +1,2 @@
+# Runtime dependency of the console: ID token signatures (OIDC sign-in) and DPoP proofs.
+cryptography==46.0.3

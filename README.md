@@ -31,6 +31,7 @@ flowchart LR
 - [Configuration](#configuration)
 - [CLI reference](#cli-reference)
 - [Deployment](#deployment)
+- [Admin console](#admin-console)
 - [Architecture](#architecture)
 - [Security model](#security-model)
 - [Reporting vulnerabilities](#reporting-vulnerabilities)
@@ -575,6 +576,10 @@ Retain signed audit checkpoints independently. Back up keys and state with acces
 Use a tested commit or an immutable digest of an image you built. Validate configuration before replacing it with `policy-install`. Test authority and audit key rotation using the explicit previous-key options before removing an old trust anchor. Restart for changes to upstream topology or certificates.
 
 CI builds and tests images without publishing them.
+
+## Admin console
+
+[console/](console/) is a web console for one gateway: it discovers an MCP service's tools and writes the policy, enrolls client machines (their keys never leave them), issues, narrows and revokes mandates, publishes the revocation list, verifies the audit chain and handles co-signatures. It holds the authority key, so it requires administrator sign-in: OpenID Connect with any provider (code flow with PKCE, group-to-role mapping for administrators and approvers), or a single basic account behind an explicit setting. It is released with the gateway as `ghcr.io/vado-innovation-tech/tokencrumb-console`, with the same version. See [console/README.md](console/README.md).
 
 ## Architecture
 
