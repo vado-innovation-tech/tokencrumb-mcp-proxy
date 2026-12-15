@@ -1,0 +1,31 @@
+{{- if .Values.route.enabled }}
+{{- $full := include "tokencrumb.fullname" . -}}
+{{- $root := . -}}
+{{- $entries := list (dict "cfg" .Values.route.console "service" "console") (dict "cfg" .Values.route.gateway "service" "gateway") -}}
+{{- if .Values.exchange.enabled }}
+{{- $entries = append $entries (dict "cfg" .Values.route.exchange "service" "exchange") -}}
+{{- end }}
+{{- range $entries }}
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ $full }}-{{ .service }}
+  labels: {{- include "tokencrumb.labels" $root | nindent 4 }}
+  {{- with $root.Values.route.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .cfg.host }}
+  host: {{ . | quote }}
+  {{- end }}
+  to:
+    kind: Service
+    name: {{ $full }}-{{ .service }}
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+{{- end }}
+{{- end }}

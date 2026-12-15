@@ -125,3 +125,18 @@ jobs:
         run: |
           docker build -f ../../console/Dockerfile -t tokencrumb-console:ci ../..
           CONSOLE_IMAGE=tokencrumb-console:ci smoke/run.sh
+
+  helm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - name: Install kubeconform 0.8.0
+        run: |
+          curl -fsSLo /tmp/kubeconform.tar.gz https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+          echo "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  /tmp/kubeconform.tar.gz" | sha256sum --check
+          sudo tar -xzf /tmp/kubeconform.tar.gz -C /usr/local/bin kubeconform
+      - run: shellcheck deploy/helm/tokencrumb/ci/check.sh
+      - run: deploy/helm/tokencrumb/ci/check.sh

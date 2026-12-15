@@ -1,0 +1,22 @@
+TokenCrumb {{ .Chart.AppVersion }} is installed as "{{ .Release.Name }}".
+
+  Console:  {{ .Values.console.publicUrl }}   (sign-in: {{ .Values.console.auth.mode }})
+  Gateway:  {{ .Values.console.gatewayPublicUrl }}/mcp/<service>
+{{- if .Values.exchange.enabled }}
+  Exchange: {{ .Values.exchange.publicUrl }}/v1/token
+{{- end }}
+  Audience: {{ include "tokencrumb.audience" . }}
+
+Keys are created on first start in the volumes {{ include "tokencrumb.fullname" . }}-console{{ if and .Values.exchange.enabled (not .Values.exchange.rootKey.existingSecret) }} and {{ include "tokencrumb.fullname" . }}-exchange{{ end }},
+which are kept when the release is uninstalled. Back them up.
+{{- if and .Values.exchange.enabled (not .Values.exchange.rootKey.publicKey) }}
+
+The exchange's public key is pinned by the console on first start. Read it with
+  kubectl logs deploy/{{ include "tokencrumb.fullname" . }}-console -c pin-exchange-key
+and compare it with the exchange's log line (origin, public_key) before handing it to clients.
+{{- end }}
+{{- if not (or .Values.ingress.enabled .Values.route.enabled) }}
+
+No ingress or route is enabled: expose the services {{ include "tokencrumb.fullname" . }}-console (8080),
+-gateway (9443){{ if .Values.exchange.enabled }} and -exchange (8787){{ end }} behind TLS yourself.
+{{- end }}

@@ -1,0 +1,165 @@
+# TokenCrumb: the admin console with the gateway it runs, and the exchange.
+# Hostnames below are placeholders: set yours. See README.md and docs/deploy.md.
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# OpenShift: leave "auto" to detect it (security.openshift.io API). On OpenShift the chart sets no
+# user, group or fsGroup: the restricted SCC assigns them. Elsewhere it sets fsGroup so the
+# volumes are writable by the images' user (10001).
+openshift: auto
+
+# Name of this deployment in every mandate; the gateway refuses mandates for another one.
+# Default: the gateway's public URL.
+audience: ""
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+# Applied outside OpenShift only.
+fsGroup: 10001
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+console:
+  image:
+    repository: ghcr.io/vado-innovation-tech/tokencrumb-console
+    tag: ""            # default: the chart's appVersion
+    pullPolicy: IfNotPresent
+
+  # Public URLs, as browsers and agents reach them (TLS terminated by the ingress or route).
+  publicUrl: https://console.example.com
+  gatewayPublicUrl: https://gateway.example.com
+  gatewayId: ""        # audit identifier; default: the release name
+
+  auth:
+    # oidc (recommended) | basic. "none" is refused by the chart.
+    mode: oidc
+    oidc:
+      issuer: https://idp.example.com/realms/corp
+      clientId: tokencrumb-console
+      # Client secret: in a Secret of yours (key OIDC_CLIENT_SECRET), or here (the chart then
+      # creates the Secret). Leave both empty for a public client with PKCE only.
+      existingSecret: ""
+      clientSecret: ""
+      scopes: ""       # default: openid profile email
+      groupsClaim: groups
+      adminGroups: [tokencrumb-admins]
+      approverGroups: [tokencrumb-approvers]
+      sessionTtl: 28800
+      # CA bundle to reach the provider, from a ConfigMap (private CA only).
+      caBundle:
+        configMap: ""
+        key: ca.crt
+    basic:
+      # Secret with keys CONSOLE_USER and CONSOLE_PASSWORD (16 characters or more).
+      existingSecret: ""
+
+  # Optional: Keycloak with the TokenCrumb provider for the console's SSO tab (see console/README.md).
+  extraEnv: []
+
+  persistence:
+    enabled: true
+    size: 1Gi
+    storageClass: ""
+    accessModes: [ReadWriteOnce]
+    existingClaim: ""
+
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podAnnotations: {}
+
+exchange:
+  enabled: true
+  image:
+    repository: ghcr.io/vado-innovation-tech/tokencrumb-exchange
+    tag: "0.2.0"
+    pullPolicy: IfNotPresent
+
+  publicUrl: https://exchange.example.com
+  tokenTtl: 300
+  requireDpop: true
+  tokenRateLimit: 120
+  issuersEndpoint: summary
+
+  # Trusted identity providers, as in the exchange's configuration (issuers[] in exchange.yaml).
+  # The gateway audience is added to every mandate (extra_facts audience) by the chart.
+  issuers:
+    - name: Corporate SSO
+      issuer: https://idp.example.com/realms/corp
+      audiences: [tokencrumb-exchange]
+      role_rights: []
+      #  - { role: tokencrumb-users, tool: search, operation: read }
+
+  # CA bundle for providers behind a private CA, from a ConfigMap; applied to every issuer.
+  caBundle:
+    configMap: ""
+    key: ca.crt
+
+  rootKey:
+    # Seed in a Secret of yours (key `seed`: 64 hex characters, `tokencrumb-exchange keygen`).
+    # Empty: the exchange creates it on first start on its volume (persistence below).
+    existingSecret: ""
+    # The exchange's public key (ed25519/<hex>), pinned for the gateway. Required with
+    # existingSecret. Empty: the console pins the key it reads from the exchange on first start
+    # (in-cluster, trust on first use) and refuses to start if it later changes.
+    publicKey: ""
+
+  persistence:
+    enabled: true
+    size: 64Mi
+    storageClass: ""
+    accessModes: [ReadWriteOnce]
+    existingClaim: ""
+
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {memory: 256Mi}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podAnnotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # One host per entry point; TLS secret per host (or one shared wildcard secret).
+  console:
+    host: console.example.com
+    tlsSecret: ""
+  gateway:
+    host: gateway.example.com
+    tlsSecret: ""
+  exchange:
+    host: exchange.example.com
+    tlsSecret: ""
+
+# OpenShift routes, edge TLS with the router's certificate unless one is given.
+route:
+  enabled: false
+  annotations: {}
+  console:
+    host: ""
+  gateway:
+    host: ""
+  exchange:
+    host: ""
+
+networkPolicy:
+  enabled: false
+  # Who may reach the console, gateway and exchange ports: the ingress controller or router.
+  # OpenShift router:   [{namespaceSelector: {matchLabels: {policy-group.network.openshift.io/ingress: ""}}}]
+  # ingress-nginx:      [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}}]
+  ingressFrom:
+    - namespaceSelector: {}

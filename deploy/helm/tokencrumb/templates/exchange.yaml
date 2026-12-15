@@ -1,0 +1,153 @@
+{{- if .Values.exchange.enabled }}
+{{- $full := include "tokencrumb.fullname" . -}}
+{{- $x := .Values.exchange -}}
+{{- $audience := include "tokencrumb.audience" . -}}
+{{- $issuers := list -}}
+{{- range $x.issuers }}
+{{- $issuer := deepCopy . -}}
+{{- $facts := default (list) $issuer.extra_facts -}}
+{{- $_ := set $issuer "extra_facts" (prepend $facts (dict "name" "audience" "values" (list $audience))) -}}
+{{- if $x.caBundle.configMap }}
+{{- $_ := set $issuer "ca_file" "/etc/tokencrumb-ca/ca.crt" -}}
+{{- end }}
+{{- $issuers = append $issuers $issuer -}}
+{{- end }}
+{{- $config := include "tokencrumb.exchangeConfig" (dict "x" $x "issuers" $issuers) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $full }}-exchange
+  labels: {{- include "tokencrumb.labels" . | nindent 4 }}
+data:
+  exchange.yaml: |
+    {{- $config | nindent 4 }}
+---
+{{- if and (not $x.rootKey.existingSecret) $x.persistence.enabled (not $x.persistence.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $full }}-exchange
+  labels: {{- include "tokencrumb.labels" . | nindent 4 }}
+  annotations:
+    # The root key: never deleted with the release.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: {{- toYaml $x.persistence.accessModes | nindent 4 }}
+  {{- with $x.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $x.persistence.size }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $full }}-exchange
+  labels:
+    {{- include "tokencrumb.labels" . | nindent 4 }}
+    app.kubernetes.io/component: exchange
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {{- include "tokencrumb.selector" (dict "root" . "component" "exchange") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "tokencrumb.selector" (dict "root" . "component" "exchange") | nindent 8 }}
+      annotations:
+        checksum/config: {{ $config | sha256sum }}
+        {{- with $x.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      securityContext: {{- include "tokencrumb.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: exchange
+          image: "{{ $x.image.repository }}:{{ $x.image.tag }}"
+          imagePullPolicy: {{ $x.image.pullPolicy }}
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          args: ["serve", "--config", "/etc/tokencrumb/exchange.yaml"]
+          {{- if $x.rootKey.existingSecret }}
+          env:
+            - name: TOKENCRUMB_ROOT_KEY
+              valueFrom:
+                secretKeyRef: { name: {{ $x.rootKey.existingSecret }}, key: seed }
+          {{- end }}
+          ports:
+            - { name: http, containerPort: 8787 }
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          resources: {{- toYaml $x.resources | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: /etc/tokencrumb, readOnly: true }
+            {{- if $x.caBundle.configMap }}
+            - { name: ca, mountPath: /etc/tokencrumb-ca, readOnly: true }
+            {{- end }}
+            {{- if not $x.rootKey.existingSecret }}
+            - { name: data, mountPath: /var/lib/tokencrumb-exchange }
+            {{- end }}
+      volumes:
+        - name: config
+          configMap: { name: {{ $full }}-exchange }
+        {{- if $x.caBundle.configMap }}
+        - name: ca
+          configMap:
+            name: {{ $x.caBundle.configMap }}
+            items: [{ key: {{ $x.caBundle.key }}, path: ca.crt }]
+        {{- end }}
+        {{- if not $x.rootKey.existingSecret }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ $x.persistence.existingClaim | default (printf "%s-exchange" $full) }}
+        {{- end }}
+      {{- with $x.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $x.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $x.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $full }}-exchange
+  labels: {{- include "tokencrumb.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "tokencrumb.selector" (dict "root" . "component" "exchange") | nindent 4 }}
+  ports:
+    - { name: http, port: 8787, targetPort: http }
+{{- end }}
+
+{{- define "tokencrumb.exchangeConfig" -}}
+{{- $x := .x -}}
+listen: "0.0.0.0:8787"
+public_url: {{ $x.publicUrl | quote }}
+token_ttl: {{ int $x.tokenTtl }}
+require_dpop: {{ $x.requireDpop }}
+token_rate_limit: {{ int $x.tokenRateLimit }}
+issuers_endpoint: {{ $x.issuersEndpoint }}
+root_key:
+{{- if $x.rootKey.existingSecret }}
+  env: TOKENCRUMB_ROOT_KEY
+{{- else }}
+  file: /var/lib/tokencrumb-exchange/keys/root.key
+  init: true
+{{- end }}
+issuers:
+{{- toYaml .issuers | nindent 2 }}
+{{- end -}}

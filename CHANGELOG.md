@@ -14,6 +14,12 @@
   - `flows` (`default`, `allow`, `deny` pairs of upstreams) refuses a call within a script after a call to an upstream whose data may not reach it.
   - The `tokencrumb/script` request records a script's full code in the audit as a `SCRIPT` entry, after checking its hash. It is answered locally and never forwarded.
   - Calls tagged with `TokenCrumb-Script-Run` and `TokenCrumb-Script-Hash` carry them in `detail.script`.
+- Add a Helm chart ([deploy/helm/tokencrumb](deploy/helm/tokencrumb/README.md)) for the console with its gateway and the exchange:
+  - keys created on first start on kept volumes, or the exchange key taken from a Secret;
+  - the exchange key pinned for the gateway, from values or on first start;
+  - Ingress or OpenShift Routes, and an optional inbound NetworkPolicy;
+  - compatible with OpenShift's `restricted-v2` SCC: non-root, no fixed UID, read-only root filesystem, every capability dropped.
+  CI lints it and validates the rendered manifests with kubeconform.
 - Add the all-in-one Docker Compose stack ([deploy/compose](deploy/compose/README.md)): Caddy as TLS front (own CA or Let's Encrypt), Keycloak with the TokenCrumb provider and an imported realm (profile `keycloak`) or any OpenID provider, the exchange, and the console with its gateway. Keys are created on first start in volumes. The exchange key is pinned for the gateway without sharing the exchange volume. An end-to-end smoke test is included (`deploy/compose/smoke/run.sh`).
 - Console: `ISSUER_PUB_FILES` pins the public keys of external issuers, such as the exchange, whose mandates the gateway accepts as well as the console's own.
 - Add the admin console ([console/](console/README.md)), moved from the demonstration repository without its demonstration settings. Administrators sign in with OpenID Connect (authorization code with PKCE, ID token signature, issuer, audience and nonce checks, groups mapped to the administrator and approver roles); basic authentication and no authentication require an explicit setting, and the console refuses to start without one.
