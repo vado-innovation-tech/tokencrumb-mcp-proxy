@@ -565,6 +565,10 @@ The URL above is a placeholder. Replace it before starting. Set `TOKENCRUMB_CONF
 
 [deploy/compose](deploy/compose/README.md) runs the whole chain on one host with Docker Compose: a TLS front, Keycloak with the TokenCrumb provider (or your own OpenID provider), the exchange, and the admin console with its gateway. Keys are created on first start in persistent volumes. `deploy/compose/smoke/run.sh` checks the chain end to end.
 
+### Kubernetes and OpenShift
+
+The [Helm chart](deploy/helm/tokencrumb/README.md) installs the console with its gateway and the exchange. It provides persistent volumes for the keys, Ingress or OpenShift Routes, and an optional NetworkPolicy. It runs under OpenShift's `restricted-v2` SCC with no fixed user.
+
 ### Persistent state and recovery
 
 Retain the budget file, its lock, the nonce database, audit log and audit lock on durable local storage. The default nonce path is `<budget-state>.nonces.db`. Restoring an old budget or nonce snapshot can re-enable operations or replay: treat state rollback as a security event, not a routine deployment shortcut.

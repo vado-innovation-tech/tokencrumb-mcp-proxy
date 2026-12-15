@@ -1,0 +1,13 @@
+apiVersion: v2
+name: tokencrumb
+description: TokenCrumb MCP gateway with its admin console, and the OIDC to Biscuit exchange
+type: application
+# The chart follows the gateway's version: its release publishes the console image of the same
+# version. Supported component versions are listed in COMPATIBILITY.md.
+version: 0.4.0
+appVersion: "0.4.0"
+kubeVersion: ">=1.27.0-0"
+home: https://github.com/vado-innovation-tech/tokencrumb-mcp-proxy
+sources:
+  - https://github.com/vado-innovation-tech/tokencrumb-mcp-proxy
+keywords: [mcp, biscuit, authorization, gateway, oidc]

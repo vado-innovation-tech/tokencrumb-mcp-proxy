@@ -1,0 +1,218 @@
+{{- include "tokencrumb.validate" . -}}
+{{- $full := include "tokencrumb.fullname" . -}}
+{{- $oidc := .Values.console.auth.oidc -}}
+{{- $pinOnStart := and .Values.exchange.enabled (eq .Values.exchange.rootKey.publicKey "") -}}
+{{- $pinFromValues := and .Values.exchange.enabled (ne .Values.exchange.rootKey.publicKey "") -}}
+{{- if and (eq .Values.console.auth.mode "oidc") (not $oidc.existingSecret) $oidc.clientSecret }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $full }}-console-oidc
+  labels: {{- include "tokencrumb.labels" . | nindent 4 }}
+type: Opaque
+stringData:
+  OIDC_CLIENT_SECRET: {{ $oidc.clientSecret | quote }}
+---
+{{- end }}
+{{- if $pinFromValues }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $full }}-issuer-keys
+  labels: {{- include "tokencrumb.labels" . | nindent 4 }}
+data:
+  exchange.pub: {{ printf "%s\n" .Values.exchange.rootKey.publicKey | quote }}
+---
+{{- end }}
+{{- if and .Values.console.persistence.enabled (not .Values.console.persistence.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $full }}-console
+  labels: {{- include "tokencrumb.labels" . | nindent 4 }}
+  annotations:
+    # Keys and audit log: never deleted with the release.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: {{- toYaml .Values.console.persistence.accessModes | nindent 4 }}
+  {{- with .Values.console.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.console.persistence.size }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $full }}-console
+  labels:
+    {{- include "tokencrumb.labels" . | nindent 4 }}
+    app.kubernetes.io/component: console
+spec:
+  # One console per data volume: it holds the authority key and runs the gateway.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {{- include "tokencrumb.selector" (dict "root" . "component" "console") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "tokencrumb.selector" (dict "root" . "component" "console") | nindent 8 }}
+      {{- with .Values.console.podAnnotations }}
+      annotations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      securityContext: {{- include "tokencrumb.podSecurityContext" . | nindent 8 }}
+      {{- if $pinOnStart }}
+      initContainers:
+        # Pin the exchange's public key on first start (in-cluster, trust on first use), and
+        # refuse to start if it later changes: set exchange.rootKey.publicKey to pin it yourself.
+        - name: pin-exchange-key
+          image: "{{ .Values.console.image.repository }}:{{ .Values.console.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.console.image.pullPolicy }}
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          env:
+            - { name: EXCHANGE_URL, value: {{ include "tokencrumb.exchangeUrl" . | quote }} }
+            - { name: PYTHONDONTWRITEBYTECODE, value: "1" }
+          command:
+            - python3
+            - -c
+            - |
+              import json, os, pathlib, sys, time, urllib.request
+              url = os.environ["EXCHANGE_URL"] + "/v1/public-key"
+              for attempt in range(120):
+                  try:
+                      with urllib.request.urlopen(url, timeout=5) as response:
+                          key = json.load(response)["public_key"].strip()
+                      break
+                  except Exception as error:
+                      print(f"waiting for the exchange at {url}: {error}", flush=True)
+                      time.sleep(5)
+              else:
+                  sys.exit("the exchange did not answer")
+              pin = pathlib.Path("/data/pinned/exchange.pub")
+              pin.parent.mkdir(mode=0o700, exist_ok=True)
+              if pin.exists() and pin.read_text().strip() != key:
+                  sys.exit(f"the exchange key changed: pinned {pin.read_text().strip()}, served {key}. "
+                           f"If the change is intended, delete {pin} from the console volume.")
+              if not pin.exists():
+                  pin.write_text(key + "\n")
+                  print(f"pinned the exchange key {key}", flush=True)
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      {{- end }}
+      containers:
+        - name: console
+          image: "{{ .Values.console.image.repository }}:{{ .Values.console.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.console.image.pullPolicy }}
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          ports:
+            - { name: console, containerPort: 8080 }
+            - { name: gateway, containerPort: 9443 }
+          env:
+            - { name: CONSOLE_AUTH, value: {{ .Values.console.auth.mode | quote }} }
+            - { name: CONSOLE_PUBLIC_URL, value: {{ .Values.console.publicUrl | quote }} }
+            - { name: GATEWAY_PUBLIC_URL, value: {{ .Values.console.gatewayPublicUrl | quote }} }
+            - { name: ALLOWED_HOSTS, value: {{ (urlParse .Values.console.publicUrl).host | quote }} }
+            - { name: AUDIENCE, value: {{ include "tokencrumb.audience" . | quote }} }
+            - { name: GATEWAY_ID, value: {{ default .Release.Name .Values.console.gatewayId | quote }} }
+            - { name: PYTHONDONTWRITEBYTECODE, value: "1" }
+            {{- if $pinOnStart }}
+            - { name: ISSUER_PUB_FILES, value: /data/pinned/exchange.pub }
+            {{- else if $pinFromValues }}
+            - { name: ISSUER_PUB_FILES, value: /etc/tokencrumb/issuers/exchange.pub }
+            {{- end }}
+            {{- if eq .Values.console.auth.mode "oidc" }}
+            - { name: OIDC_ISSUER, value: {{ $oidc.issuer | quote }} }
+            - { name: OIDC_CLIENT_ID, value: {{ $oidc.clientId | quote }} }
+            - { name: OIDC_GROUPS_CLAIM, value: {{ $oidc.groupsClaim | quote }} }
+            - { name: OIDC_ADMIN_GROUPS, value: {{ join "," $oidc.adminGroups | quote }} }
+            - { name: OIDC_APPROVER_GROUPS, value: {{ join "," $oidc.approverGroups | quote }} }
+            - { name: OIDC_SESSION_TTL, value: {{ $oidc.sessionTtl | quote }} }
+            {{- with $oidc.scopes }}
+            - { name: OIDC_SCOPES, value: {{ . | quote }} }
+            {{- end }}
+            {{- if $oidc.caBundle.configMap }}
+            - { name: OIDC_CA_FILE, value: /etc/tokencrumb/oidc-ca/ca.crt }
+            {{- end }}
+            {{- if or $oidc.existingSecret $oidc.clientSecret }}
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: { name: {{ include "tokencrumb.consoleSecret" . }}, key: OIDC_CLIENT_SECRET }
+            {{- end }}
+            {{- end }}
+            {{- with .Values.console.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- if eq .Values.console.auth.mode "basic" }}
+          envFrom:
+            - secretRef: { name: {{ .Values.console.auth.basic.existingSecret }} }
+          {{- end }}
+          readinessProbe:
+            tcpSocket: { port: console }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: console }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources: {{- toYaml .Values.console.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+            {{- if $pinFromValues }}
+            - { name: issuer-keys, mountPath: /etc/tokencrumb/issuers, readOnly: true }
+            {{- end }}
+            {{- if and (eq .Values.console.auth.mode "oidc") $oidc.caBundle.configMap }}
+            - { name: oidc-ca, mountPath: /etc/tokencrumb/oidc-ca, readOnly: true }
+            {{- end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.console.persistence.existingClaim | default (printf "%s-console" $full) }}
+        - name: tmp
+          emptyDir: {}
+        {{- if $pinFromValues }}
+        - name: issuer-keys
+          configMap: { name: {{ $full }}-issuer-keys }
+        {{- end }}
+        {{- if and (eq .Values.console.auth.mode "oidc") $oidc.caBundle.configMap }}
+        - name: oidc-ca
+          configMap:
+            name: {{ $oidc.caBundle.configMap }}
+            items: [{ key: {{ $oidc.caBundle.key }}, path: ca.crt }]
+        {{- end }}
+      {{- with .Values.console.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.console.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.console.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $full }}-console
+  labels: {{- include "tokencrumb.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "tokencrumb.selector" (dict "root" . "component" "console") | nindent 4 }}
+  ports:
+    - { name: http, port: 8080, targetPort: console }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $full }}-gateway
+  labels: {{- include "tokencrumb.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "tokencrumb.selector" (dict "root" . "component" "console") | nindent 4 }}
+  ports:
+    - { name: http, port: 9443, targetPort: gateway }
