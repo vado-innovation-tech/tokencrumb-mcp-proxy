@@ -24,7 +24,7 @@ use tokencrumb_mcp_proxy::error::py_repr;
 use tokencrumb_mcp_proxy::json::{dumps, dumps_indent, sort_keys, strict_json};
 use tokencrumb_mcp_proxy::proxy::runtime::ServeOptions;
 use tokencrumb_mcp_proxy::validation::py_strip;
-use tokencrumb_mcp_proxy::{ErrorKind, audit, keys, net, registry, revocation, storage};
+use tokencrumb_mcp_proxy::{ErrorKind, audit, key_init, keys, net, registry, revocation, storage};
 
 use render::{Stream, grid, paint, panel};
 
@@ -453,9 +453,16 @@ pub struct ServeArgs {
     /// http://host:port[/mcp] or 'npx ...'; omit when policy.yaml declares `upstreams:`
     #[arg(long)]
     upstream: Option<String>,
-    /// Authority public key file
-    #[arg(long)]
-    authority_pub: PathBuf,
+    /// Authority public key file (default with --data-dir: `DATA_DIR/authority.pub`)
+    #[arg(long, required_unless_present = "data_dir")]
+    authority_pub: Option<PathBuf>,
+    /// Directory of the gateway's keys. Missing authority and audit keys are created there
+    /// on first start (0600) unless --no-key-init; --authority-pub and --audit-key still win
+    #[arg(long, env = "TOKENCRUMB_DATA_DIR")]
+    data_dir: Option<PathBuf>,
+    /// With --data-dir, never create keys: they are provisioned from outside
+    #[arg(long, requires = "data_dir")]
+    no_key_init: bool,
     /// policy.yaml path
     #[arg(long)]
     policy: PathBuf,
@@ -535,7 +542,7 @@ impl ServeArgs {
     pub fn options(&self) -> ServeOptions {
         ServeOptions {
             upstream: self.upstream.clone(),
-            authority_pub: self.authority_pub.clone(),
+            authority_pub: self.authority_pub.clone().unwrap_or_default(),
             policy: self.policy.clone(),
             audience: self.audience.clone(),
             upstream_name: self.upstream_name.clone(),
@@ -1183,7 +1190,24 @@ fn serve(args: &ServeArgs) -> Outcome {
         args.insecure_http,
         "serve",
     )?;
-    let options = args.options();
+    let mut options = args.options();
+    if let Some(dir) = &args.data_dir {
+        let wanted = key_init::Wanted {
+            authority: args.authority_pub.is_none(),
+            audit: options.audit_key.is_none() && !options.ephemeral_audit_key,
+        };
+        let keys = key_init::prepare_wanted(dir, !args.no_key_init, wanted)
+            .or_else(|e| fail(format!("cannot prepare data directory: {}", e.message)))?;
+        for line in keys.log_lines() {
+            eprintln!("{line}");
+        }
+        if let Some(authority) = keys.authority {
+            options.authority_pub = authority.public;
+        }
+        if let Some(audit) = keys.audit {
+            options.audit_key = audit.private;
+        }
+    }
     let runtime = runtime()?;
     runtime
         .block_on(tokencrumb_mcp_proxy::proxy::runtime::serve(options))

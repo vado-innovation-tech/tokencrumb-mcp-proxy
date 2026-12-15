@@ -18,6 +18,7 @@ pub mod duration;
 pub mod error;
 pub mod isotime;
 pub mod json;
+pub mod key_init;
 pub mod keys;
 pub mod net;
 pub mod nonce_cache;
