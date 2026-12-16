@@ -20,8 +20,8 @@ TokenCrumb ships as four components that are versioned and released separately:
 
 | Gateway | Console | Exchange | Keycloak provider | MCP revisions (agent and upstream) | Status |
 | --- | --- | --- | --- | --- | --- |
-| 0.4.0 | 0.4.0 | 0.1.x | 0.1.1 | `2025-06-18`, `2025-11-25`, `2026-07-28` | Planned: first coordinated release |
-| 0.3.0 | — (demo console, unversioned) | 0.1.0 | 0.1.1 | `2025-06-18`, `2025-11-25`, `2026-07-28` | Current `main` |
+| 0.4.0 | 0.4.0 | 0.2.0 | 0.1.2 | `2025-06-18`, `2025-11-25`, `2026-07-28` | Released 2026-12-16: first coordinated release |
+| 0.3.0 | — (demo console, unversioned) | 0.1.0 | 0.1.1 | `2025-06-18`, `2025-11-25`, `2026-07-28` | Previous |
 
 Keycloak provider 0.1.0 issues mandates that may carry `tool` as a free fact; gateways refuse such a mandate as a whole. Use 0.1.1 or later.
 
@@ -35,7 +35,7 @@ Keycloak provider 0.1.0 issues mandates that may carry `tool` as a free fact; ga
 | Exchange ↔ Keycloak provider | Same `root_key_id` and `agent_id` derivations, pinned to shared test vectors | exchange unit tests |
 | Console → gateway | The console runs the `tokencrumb` binary of the same release | release image |
 
-Known gap on current `main`: the exchange end-to-end test expects one audit mandate id for allowed and refused calls of the same mandate, which is pull request #2 of this repository. Every other check of that test passes against gateway 0.3.0.
+Known gap in gateway 0.4.0: the exchange end-to-end test expects one audit mandate id for allowed and refused calls of the same mandate, which is pull request #2 of this repository. Every other check of that test passes against gateway 0.4.0 with exchange 0.2.0.
 
 ## Updating this file
 
