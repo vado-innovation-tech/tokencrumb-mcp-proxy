@@ -61,7 +61,7 @@ services:
 
   keycloak:
     profiles: [keycloak]
-    image: ${KEYCLOAK_IMAGE:-ghcr.io/vado-innovation-tech/tokencrumb-keycloak:0.1.1}
+    image: ${KEYCLOAK_IMAGE:-ghcr.io/vado-innovation-tech/tokencrumb-keycloak:0.1.2}
     restart: unless-stopped
     # `start` rather than `start --optimized`, so a plain Keycloak image also works.
     command: ["start", "--import-realm"]

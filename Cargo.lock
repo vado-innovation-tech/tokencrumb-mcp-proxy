@@ -2312,7 +2312,7 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tokencrumb-interop"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "chrono",
  "serde_json",
@@ -2321,7 +2321,7 @@ dependencies = [
 
 [[package]]
 name = "tokencrumb-mcp-proxy"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
