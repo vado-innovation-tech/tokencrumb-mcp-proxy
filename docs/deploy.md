@@ -33,7 +33,7 @@ Contents:
 | Contents | TLS front (Caddy), optional Keycloak with the TokenCrumb provider, exchange, console with its gateway | Console with its gateway, exchange. TLS via your ingress or routes. |
 | Start | [deploy/compose](../deploy/compose/README.md) | [deploy/helm/tokencrumb](../deploy/helm/tokencrumb/README.md) |
 
-Both create the keys on first start, on persistent volumes, and never replace an existing key. Supported versions of the gateway, console, exchange and Keycloak provider are listed in `COMPATIBILITY.md` (repository root). The images are published on GHCR under `ghcr.io/vado-innovation-tech/`. While they are private, give your runtime a pull secret for that registry.
+Both create the keys on first start, on persistent volumes, and never replace an existing key. Supported versions of the gateway, console, exchange and Keycloak provider are listed in `COMPATIBILITY.md` (repository root). The images are published on the VADO Harbor: the gateway, console and Keycloak images under `registry.vado-innovation.tech/tokencrumb/` (public project, no login), the exchange under `registry.vado-innovation.tech/tokencrumb-private/` (private project: `docker login registry.vado-innovation.tech`, or a pull secret for your runtime, such as the chart's `imagePullSecrets`).
 
 You need four hostnames:
 - `console.` and `gateway.` your domain;
@@ -78,7 +78,7 @@ The compose stack's `keycloak` profile imports this setup, as a realm `tokencrum
    - console: `OIDC_ISSUER=https://<keycloak>/realms/<realm>`, `OIDC_GROUPS_CLAIM=groups`;
    - exchange issuer: `issuer: https://<keycloak>/realms/<realm>` and `audiences: [tokencrumb-exchange]`. Its default claim mapping already reads `groups` and the realm and client roles.
 
-Keycloak can also issue mandates itself, with the [TokenCrumb Keycloak provider](https://github.com/vado-innovation-tech/TokenCrumb---keycloak-Plugin). Its image is `ghcr.io/vado-innovation-tech/tokencrumb-keycloak`. The exchange remains the provider-independent path, and the one this guide uses.
+Keycloak can also issue mandates itself, with the [TokenCrumb Keycloak provider](https://github.com/vado-innovation-tech/TokenCrumb---keycloak-Plugin). Its image is `registry.vado-innovation.tech/tokencrumb/tokencrumb-keycloak`. The exchange remains the provider-independent path, and the one this guide uses.
 
 ### Authentik
 

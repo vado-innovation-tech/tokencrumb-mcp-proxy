@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Release
+
+- No CI on GitHub any more: the workflows are removed and `scripts/ci.sh` runs the same checks locally. Images move from GHCR to the VADO Harbor: `registry.vado-innovation.tech/tokencrumb/tokencrumb-mcp-proxy` and `tokencrumb-console` (public project), `registry.vado-innovation.tech/tokencrumb-private/tokencrumb-exchange` (private, pull secret required). 0.4.0 is published there only, without GitHub release binaries.
+
 ## 0.4.0 - 2026-12-16
 
 ### Added

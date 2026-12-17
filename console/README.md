@@ -22,7 +22,7 @@ docker run --rm -p 127.0.0.1:8080:8080 -p 127.0.0.1:9443:9443 \
   -e OIDC_ADMIN_GROUPS=tokencrumb-admins -e OIDC_APPROVER_GROUPS=tokencrumb-approvers \
   -e CONSOLE_PUBLIC_URL=https://console.example -e ALLOWED_HOSTS=console.example \
   -e GATEWAY_PUBLIC_URL=https://gateway.example \
-  ghcr.io/vado-innovation-tech/tokencrumb-console:0.4.0
+  registry.vado-innovation.tech/tokencrumb/tokencrumb-console:0.4.0
 ```
 
 The hostnames above are placeholders. From a checkout, without a container: `pip install -r console/requirements.txt`, build `tokencrumb`, then `TOKENCRUMB=target/release/tokencrumb STATE_DIR=console/state python3 console/server.py` with the variables below.

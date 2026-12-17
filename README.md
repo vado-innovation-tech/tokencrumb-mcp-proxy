@@ -594,7 +594,7 @@ CI builds and tests images without publishing them.
 
 ## Admin console
 
-[console/](console/) is a web console for one gateway: it discovers an MCP service's tools and writes the policy, enrolls client machines (their keys never leave them), issues, narrows and revokes mandates, publishes the revocation list, verifies the audit chain and handles co-signatures. It holds the authority key, so it requires administrator sign-in: OpenID Connect with any provider (code flow with PKCE, group-to-role mapping for administrators and approvers), or a single basic account behind an explicit setting. It is released with the gateway as `ghcr.io/vado-innovation-tech/tokencrumb-console`, with the same version. See [console/README.md](console/README.md).
+[console/](console/) is a web console for one gateway: it discovers an MCP service's tools and writes the policy, enrolls client machines (their keys never leave them), issues, narrows and revokes mandates, publishes the revocation list, verifies the audit chain and handles co-signatures. It holds the authority key, so it requires administrator sign-in: OpenID Connect with any provider (code flow with PKCE, group-to-role mapping for administrators and approvers), or a single basic account behind an explicit setting. It is released with the gateway as `registry.vado-innovation.tech/tokencrumb/tokencrumb-console`, with the same version. See [console/README.md](console/README.md).
 
 ## Architecture
 
@@ -776,7 +776,7 @@ The library tests cover parsing, signatures, attenuation, revocation, replay pro
 
 Use `cargo fmt --check` to check workspace members. Avoid `--all` while the custom Biscuit snapshot is present: it also formats local path dependencies and would rewrite preserved upstream source.
 
-GitHub Actions are pinned to full commit SHAs in the CI workflow. Review upstream changes before updating a pin and keep its version comment accurate. Toolchain selectors such as Rust `stable` remain intentional moving targets for compatibility testing.
+There is no CI on GitHub: the repository holds the code only. `scripts/ci.sh` runs every check listed above (format, Clippy, tests on stable and on 1.89, docs, vendor and docs checks, smoke tests, interop, gitleaks, dependency audit, console tests, compose and Helm checks, container images) on the maintainer's machine. Run it before every push. Rust `stable` remains an intentional moving target for compatibility testing.
 
 ### Secret scanning
 
@@ -799,12 +799,12 @@ Read the [patch scope, provenance and removal procedure](#temporary-biscuit-depe
 
 Build and install from the full checkout with `cargo install --locked --path crates/tokencrumb-mcp-proxy`, or build the provided container. Source archives must include the `vendor/` directory.
 
-Releases are published by `.github/workflows/release.yml` when a tag `vX.Y.Z` matching the workspace version is pushed:
+A release is a tag `vX.Y.Z` matching the workspace version, with its dated section in `CHANGELOG.md`. Its container images are built from the tag on the maintainer's machine, after `scripts/ci.sh`, and pushed to the VADO Harbor, in a public project (no login needed to pull):
 
-- the container image `ghcr.io/vado-innovation-tech/tokencrumb-mcp-proxy:X.Y.Z` for `linux/amd64` and `linux/arm64` (stable releases also move `X.Y` and `latest`);
-- `tokencrumb` binaries attached to the GitHub release, each a `.tar.gz` with its `.sha256`, plus `SHA256SUMS`: `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` (static), `aarch64-apple-darwin` and `x86_64-apple-darwin`.
+- `registry.vado-innovation.tech/tokencrumb/tokencrumb-mcp-proxy:X.Y.Z`, the gateway and CLI;
+- `registry.vado-innovation.tech/tokencrumb/tokencrumb-console:X.Y.Z`, the admin console with this gateway;
 
-The release notes are the version's section of `CHANGELOG.md`; the workflow fails if the tag and `Cargo.toml` disagree or the section is missing. A manual run (`workflow_dispatch`), or a pull request that changes the workflow or `deploy/Dockerfile`, builds every artifact without publishing. Check a download with `shasum -a 256 -c tokencrumb-X.Y.Z-<target>.tar.gz.sha256`. macOS binaries are not signed or notarized yet: remove the quarantine attribute (`xattr -d com.apple.quarantine tokencrumb`) or build from source.
+both for `linux/amd64` and `linux/arm64` (stable releases also move `X.Y` and `latest`). No binaries are attached to GitHub releases any more: build `tokencrumb` from the tag (`cargo install --locked --path crates/tokencrumb-mcp-proxy`) or copy it out of the image (`/usr/local/bin/tokencrumb`).
 
 Registry publication is temporarily disabled with `publish = false`. `cargo package` cannot produce a usable standalone registry package while the custom dependency exists only in this checkout; substituting the unpatched upstream crate would break the build. Restore registry packaging only after [returning to an official Biscuit release](#return-to-the-official-release).
 

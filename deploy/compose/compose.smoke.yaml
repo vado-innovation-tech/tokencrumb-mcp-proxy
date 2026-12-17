@@ -2,14 +2,14 @@
 # inside the stack's network. Use through smoke/run.sh.
 services:
   mcp-demo:
-    image: ${CONSOLE_IMAGE:-ghcr.io/vado-innovation-tech/tokencrumb-console:0.4.0}
+    image: ${CONSOLE_IMAGE:-registry.vado-innovation.tech/tokencrumb/tokencrumb-console:0.4.0}
     entrypoint: ["python3", "/smoke/mcp_demo.py"]
     volumes:
       - ./smoke:/smoke:ro
 
   smoke:
     profiles: [smoke]
-    image: ${CONSOLE_IMAGE:-ghcr.io/vado-innovation-tech/tokencrumb-console:0.4.0}
+    image: ${CONSOLE_IMAGE:-registry.vado-innovation.tech/tokencrumb/tokencrumb-console:0.4.0}
     entrypoint: ["python3", "/smoke/smoke.py"]
     environment:
       TOKENCRUMB_DOMAIN: ${TOKENCRUMB_DOMAIN}
