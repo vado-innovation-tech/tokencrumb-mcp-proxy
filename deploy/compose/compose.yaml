@@ -61,7 +61,7 @@ services:
 
   keycloak:
     profiles: [keycloak]
-    image: ${KEYCLOAK_IMAGE:-ghcr.io/vado-innovation-tech/tokencrumb-keycloak:0.1.2}
+    image: ${KEYCLOAK_IMAGE:-registry.vado-innovation.tech/tokencrumb/tokencrumb-keycloak:0.1.2}
     restart: unless-stopped
     # `start` rather than `start --optimized`, so a plain Keycloak image also works.
     command: ["start", "--import-realm"]
@@ -117,7 +117,7 @@ services:
       - exchange-data:/data
 
   exchange:
-    image: ${EXCHANGE_IMAGE:-ghcr.io/vado-innovation-tech/tokencrumb-exchange:0.2.0}
+    image: ${EXCHANGE_IMAGE:-registry.vado-innovation.tech/tokencrumb-private/tokencrumb-exchange:0.2.0}
     restart: unless-stopped
     depends_on:
       trust-ca:
@@ -160,7 +160,7 @@ services:
         condition: service_started
 
   console:
-    image: ${CONSOLE_IMAGE:-ghcr.io/vado-innovation-tech/tokencrumb-console:0.4.0}
+    image: ${CONSOLE_IMAGE:-registry.vado-innovation.tech/tokencrumb/tokencrumb-console:0.4.0}
     restart: unless-stopped
     environment:
       CONSOLE_AUTH: oidc

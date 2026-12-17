@@ -9,12 +9,14 @@ browser / agent ──TLS──▶ Caddy ──▶ Keycloak (profile "keycloak",
                                 └─▶ gateway    runs in the console container; checks each MCP call
 ```
 
+The exchange image is in a private Harbor project: run `docker login registry.vado-innovation.tech` with an account or robot that can pull it before `docker compose up`. The other images are public.
+
 | Service | Image | Role |
 | --- | --- | --- |
 | `caddy` | `caddy:2.10` | TLS front for the four hostnames. It uses its own CA (`TOKENCRUMB_TLS=internal`) or Let's Encrypt (`TOKENCRUMB_TLS=<email>`). |
-| `keycloak`, `postgres` | `ghcr.io/vado-innovation-tech/tokencrumb-keycloak` | Profile `keycloak`. Keycloak with the TokenCrumb provider. The `tokencrumb` realm is imported on first start. |
-| `exchange` | `ghcr.io/vado-innovation-tech/tokencrumb-exchange` | Turns a user's access token into a mandate anchored to their agent key. Its root key is created on first start. |
-| `console` | `ghcr.io/vado-innovation-tech/tokencrumb-console` | Admin console and the gateway it runs. Its authority, audit and approver keys are created on first start. |
+| `keycloak`, `postgres` | `registry.vado-innovation.tech/tokencrumb/tokencrumb-keycloak` | Profile `keycloak`. Keycloak with the TokenCrumb provider. The `tokencrumb` realm is imported on first start. |
+| `exchange` | `registry.vado-innovation.tech/tokencrumb-private/tokencrumb-exchange` | Turns a user's access token into a mandate anchored to their agent key. Its root key is created on first start. |
+| `console` | `registry.vado-innovation.tech/tokencrumb/tokencrumb-console` | Admin console and the gateway it runs. Its authority, audit and approver keys are created on first start. |
 | `trust-ca`, `exchange-init`, `exchange-pub` | `caddy`, `busybox` | One-shot setup tasks: the CA bundle, ownership of the exchange volume, and pinning the exchange key for the gateway. |
 
 The gateway trusts two issuers: the console's own authority, and the exchange's root key, pinned from a file. That file is copied once from the exchange volume, so the console never sees the exchange's seed.

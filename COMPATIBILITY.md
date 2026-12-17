@@ -4,10 +4,10 @@ TokenCrumb ships as four components that are versioned and released separately:
 
 | Component | Repository | Artifact |
 | --- | --- | --- |
-| Gateway and CLI (`tokencrumb`) | `tokencrumb-mcp-proxy` | `ghcr.io/vado-innovation-tech/tokencrumb-mcp-proxy`, release binaries |
-| Admin console | `tokencrumb-mcp-proxy` (`console/`) | `ghcr.io/vado-innovation-tech/tokencrumb-console` |
-| Exchange (OIDC JWT → Biscuit) | `tokencrumb-exchange` | `ghcr.io/vado-innovation-tech/tokencrumb-exchange` |
-| Keycloak provider | `TokenCrumb---keycloak-Plugin` | `tokencrumb-keycloak-plugin.jar`, `ghcr.io/vado-innovation-tech/tokencrumb-keycloak` |
+| Gateway and CLI (`tokencrumb`) | `tokencrumb-mcp-proxy` | `registry.vado-innovation.tech/tokencrumb/tokencrumb-mcp-proxy`, built from the tag |
+| Admin console | `tokencrumb-mcp-proxy` (`console/`) | `registry.vado-innovation.tech/tokencrumb/tokencrumb-console` |
+| Exchange (OIDC JWT → Biscuit) | `tokencrumb-exchange` | `registry.vado-innovation.tech/tokencrumb-private/tokencrumb-exchange` |
+| Keycloak provider | `TokenCrumb---keycloak-Plugin` | `tokencrumb-keycloak-plugin.jar` (built from the tag), `registry.vado-innovation.tech/tokencrumb/tokencrumb-keycloak` |
 
 ## Versioning convention
 

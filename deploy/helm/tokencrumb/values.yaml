@@ -29,7 +29,7 @@ containerSecurityContext:
 
 console:
   image:
-    repository: ghcr.io/vado-innovation-tech/tokencrumb-console
+    repository: registry.vado-innovation.tech/tokencrumb/tokencrumb-console
     tag: ""            # default: the chart's appVersion
     pullPolicy: IfNotPresent
 
@@ -82,7 +82,7 @@ console:
 exchange:
   enabled: true
   image:
-    repository: ghcr.io/vado-innovation-tech/tokencrumb-exchange
+    repository: registry.vado-innovation.tech/tokencrumb-private/tokencrumb-exchange
     tag: "0.2.0"
     pullPolicy: IfNotPresent
 
